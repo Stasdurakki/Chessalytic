@@ -591,7 +591,7 @@
   function safeRead(key, fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch(e){return fallback;}}
   function safeWrite(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(e){return false;}}
   const prefKey='chessalytic.preferences.v2', progressKey='chessalytic.progress.v2', historyKey='chessalytic.play-history.v2', activeKey='chessalytic.active-game.v2';
-  const defaultPrefs={board:'slate',accent:'gold',legal:true,volume:65,depth:14,motion:true,engine:'18',drag:true,check:true,captures:true,premove:false,confirm:false,lowTime:true,resumeAnalysis:true};
+  const defaultPrefs={board:'lavender',accent:'lavender',legal:true,volume:65,depth:14,motion:true,engine:'18',drag:true,check:true,captures:true,premove:false,confirm:false,lowTime:true,resumeAnalysis:true};
   let prefs={...defaultPrefs,...safeRead(prefKey,{})};prefs.engine=prefs.engine==='19'?'19':'18';
   let progress={analyses:0,positions:0,solved:0,assisted:0,attempts:0,streak:0,best:0,openings:0,games:0,daily:null,puzzleRating:1000,ratedPuzzles:[],missedPuzzles:[],trainingDay:null,activity:[],...safeRead(progressKey,{})};
   function saveProgress(){safeWrite(progressKey,progress);updateStats();}
@@ -620,7 +620,7 @@
     if(document.hidden||page!==mode)return;const d=$('result-dialog'),won=side&&(outcome==='1-0'&&side==='w'||outcome==='0-1'&&side==='b'),draw=outcome==='1/2-1/2';
     for(const id of ['promotion-dialog','move-confirm']){const old=$(id);if(old.open){old.returnValue='cancel';old.close();}}
     text('result-title',draw?'Game drawn':side?(won?'Victory!':'Game over'):'Game over');text('result-detail',result);
-    text('result-symbol',draw?'½':won||!side?'♛':'♚');d.dataset.result=draw?'draw':won||!side?'win':'loss';
+    $('result-symbol').innerHTML=(draw?'½':won||!side?'<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-q"/></svg>':'<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-k"/></svg>');d.dataset.result=draw?'draw':won||!side?'win':'loss';
     show('result-elo',delta!=null);if(delta!=null)text('result-elo',ratingSummary(delta)+(elo!=null?' · '+elo+' rated Elo':''));
     text('result-next',mode==='online'?'Find another opponent':'Play again');d.dataset.mode=mode;if(!d.open)d.showModal();sound(draw?'draw':won||!side?'win':'loss');
   }
@@ -1252,12 +1252,6 @@
   function hubOpeningIndex(){return dayIndex('opening:'+dateKey())%openingLines.length;}
   function renderHomeHub(){
     const today=new Date(),done=progress.daily===dateKey(),daily=randomPuzzle('daily');
-    if(!$('hub-analysis-board').children.length){
-      const demo=new Chess();let last=null;
-      for(const move of ['e4','e5','Nf3','Nc6','Bb5'])last=demo.move(move);
-      hubDiagram('hub-analysis-board',demo,false,last);
-    }
-    text('hub-date',today.toLocaleDateString(undefined,{month:'short',day:'numeric',weekday:'short'}));
     if(daily){
       const g=new Chess(daily.fen);hubDiagram('hub-puzzle-board',g,g.turn()==='b');
       $('hub-puzzle-board').setAttribute('aria-label',daily.label+' chess position, '+sideName(g.turn())+' to move');
@@ -1283,7 +1277,7 @@
     text('hub-week-total',total+' recorded'+(total===30?' (latest 30)':''));
     $('hub-week').innerHTML=days.map(({d,count},i)=>'<div class="hub-day'+(i===6?' today':'')+'" title="'+esc(d.toLocaleDateString())+' · '+count+' activities" aria-label="'+esc(d.toLocaleDateString())+': '+count+' completed"><div class="hub-day-track"><i style="height:'+Math.round(count/max*100)+'%"></i></div><span>'+esc(d.toLocaleDateString(undefined,{weekday:'short'}))+'</span></div>').join('');
     const recent=[...getSaved().map(x=>({kind:'review',id:x.id,title:x.name,detail:x.type==='pgn'?'Saved game review':'Saved position',date:x.date})),...playHistory().map(x=>({kind:'game',id:x.id,title:x.label,detail:x.result,date:x.date}))].sort((a,b)=>b.date-a.date).slice(0,4);
-    $('hub-recent-list').innerHTML=recent.map(x=>'<button class="hub-recent-row" data-hub-kind="'+x.kind+'" data-hub-id="'+esc(x.id)+'"><span class="hub-row-icon" aria-hidden="true">'+(x.kind==='review'?'↗':'♟')+'</span><span><strong>'+esc(x.title)+'</strong><small>'+esc(x.detail)+' · '+esc(new Date(x.date).toLocaleDateString())+'</small></span><span aria-hidden="true">›</span></button>').join('');
+    $('hub-recent-list').innerHTML=recent.map(x=>'<button class="hub-recent-row" data-hub-kind="'+x.kind+'" data-hub-id="'+esc(x.id)+'"><span class="hub-row-icon" aria-hidden="true">'+(x.kind==='review'?'↗':'<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-p"/></svg>')+'</span><span><strong>'+esc(x.title)+'</strong><small>'+esc(x.detail)+' · '+esc(new Date(x.date).toLocaleDateString())+'</small></span><span aria-hidden="true">›</span></button>').join('');
     show('hub-recent-empty',!recent.length);
   }
   function hubImport(example=false){switchPage('analysis');if(page!=='analysis')return;setImportOpen(true);selectTools('Import');if(example){$('example').click();showMsg('Example game loaded. Select Analyze game.',true);}else setTimeout(()=>els.input.focus?.(),80);}
@@ -1326,7 +1320,7 @@
   /* Passwords are stretched on the device. The derived proof is transmitted over HTTPS;
      it is never stored locally or printed to logs. Authentication sessions are HttpOnly. */
   let accountData=null,accountBusy=false,accountLoaded=false,accountMode='create',accountPasswords=false,accountLoginMethod='password',accountSecurityOpen=false;
-  const flairPieces={knight:'♞',king:'♚',queen:'♛',rook:'♜',bishop:'♝'};
+  const flairPieces={knight:'<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-n"/></svg>',king:'<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-k"/></svg>',queen:'<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-q"/></svg>',rook:'<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-r"/></svg>',bishop:'<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-b"/></svg>'};
   const flairColors=['lavender','gold','blue','rose','emerald','silver'];
   function renderIdentity(el,identity,fallback='Guest',suffix=''){
     const owner=identity?.role==='owner'&&identity.playerId===777,flair=identity?.flair||{};
@@ -1337,7 +1331,7 @@
     if(owner){row.dataset.color=color;row.dataset.effect=effect;}
     if(identity?.playerId)row.title=name+' · Player #'+identity.playerId+(owner?' · Site owner':'');
     const label=document.createElement('span');label.className='player-name';label.textContent=name;row.append(label);
-    if(owner){const badge=document.createElement('span');badge.className='player-flair';badge.textContent=flairPieces[piece];badge.title='Chessalytic owner';badge.setAttribute('role','img');badge.setAttribute('aria-label','Chessalytic owner');row.append(badge);if(Number.isInteger(identity.ownerDisplayElo)){const elo=document.createElement('small');elo.className='owner-elo-mark';elo.textContent=identity.ownerDisplayElo+' Owner Elo';elo.title='Custom Owner Elo · not a competitive rating';row.append(elo);}}
+    if(owner){const badge=document.createElement('span');badge.className='player-flair';badge.innerHTML=flairPieces[piece];badge.title='Chessalytic owner';badge.setAttribute('role','img');badge.setAttribute('aria-label','Chessalytic owner');row.append(badge);if(Number.isInteger(identity.ownerDisplayElo)){const elo=document.createElement('small');elo.className='owner-elo-mark';elo.textContent=identity.ownerDisplayElo+' Owner Elo';elo.title='Custom Owner Elo · not a competitive rating';row.append(elo);}}
     el.replaceChildren(row);if(suffix)el.append(document.createTextNode(suffix));
   }
   let ownerUnlocked=false,ownerBusy=false,ownerEpoch=0,ownerCursor=0,ownerNextCursor=null,ownerTimer=null,ownerTab='overview',ownerSelected=null,ownerSite=null,siteState=null;
@@ -1345,7 +1339,7 @@
   function ownerFab(){
     const old=$('owner-fab');
     if(!isOwner()){old?.remove();return;}
-    if(!old){const b=document.createElement('button');b.type='button';b.className='owner-fab';b.id='owner-fab';b.textContent='♞';b.setAttribute('aria-label','Open owner panel');b.title='Owner panel';b.onclick=()=>switchPage(page==='owner'?'home':'owner');document.body.append(b);}
+    if(!old){const b=document.createElement('button');b.type='button';b.className='owner-fab';b.id='owner-fab';b.innerHTML='<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-n"/></svg>';b.setAttribute('aria-label','Open owner panel');b.title='Owner panel';b.onclick=()=>switchPage(page==='owner'?'home':'owner');document.body.append(b);}
     const b=$('owner-fab');b.setAttribute('aria-label',page==='owner'?'Close owner panel':'Open owner panel');b.setAttribute('aria-pressed',String(page==='owner'));
   }
   function siteRender(status){
@@ -1488,7 +1482,7 @@
   listen('owner-toggle-ranked','click',()=>{if(!ownerSite)return;const open=!ownerSite.rankedOpen;if(confirm(open?'Reopen ranked matchmaking?':'Pause new ranked matchmaking for everyone? Current games will continue.'))ownerWrite('account_owner_ranked',{open},open?'Ranked matchmaking reopened':'Ranked matchmaking paused');});
   listen('owner-announcement-form','submit',e=>{e.preventDefault();const message=$('owner-message').value.trim();if(!message)return;if(confirm('Publish this message to all Chessalytic visitors?'))ownerWrite('account_owner_announcement',{message,tone:$('owner-message-tone').value,period:$('owner-message-period').value},'Announcement published');});
   listen('owner-clear-message','click',()=>{if(confirm('Remove the public announcement?')){ $('owner-message').value='';ownerWrite('account_owner_announcement',{message:''},'Announcement cleared');}});
-  const accountCategories=[['bullet','Bullet','⚡'],['blitz','Blitz','♞'],['rapid','Rapid','◷'],['classical','Classical','♜']];
+  const accountCategories=[['bullet','Bullet','⚡'],['blitz','Blitz','<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-n"/></svg>'],['rapid','Rapid','◷'],['classical','Classical','<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-r"/></svg>']];
   const accountSecretIds=['account-create-password','account-create-confirm','account-login-password','account-key-input','account-migrate-password','account-migrate-confirm','account-security-current','account-security-recovery','account-security-password','account-security-confirm'];
   const asHex=bytes=>Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
   function passwordCheck(password,confirmPassword){
@@ -1542,7 +1536,7 @@
     for(const [kind,label,icon] of accountCategories){
       const r=accountData.ratings.find(x=>x.category===kind);if(!r)continue;
       const card=document.createElement('div');card.className='account-rating-tile';
-      const top=document.createElement('div');top.className='account-rating-label';top.textContent=icon+'  '+label;
+      const top=document.createElement('div');top.className='account-rating-label';top.innerHTML=icon+'  '+label;
       const score=document.createElement('strong');score.textContent=r.rating;
       const details=document.createElement('small');details.textContent=r.games?r.games+' games · '+r.wins+'W '+r.draws+'D '+r.losses+'L':'Provisional · 0 rated games';
       card.append(top,score,details);grid.append(card);
@@ -1558,7 +1552,7 @@
     if(!accountData)return;const sums=accountData.ratings.reduce((s,r)=>[s[0]+r.wins,s[1]+r.draws,s[2]+r.losses],[0,0,0]),total=sums.reduce((a,b)=>a+b,0);
     $('account-wdl-bar').innerHTML=sums.map((n,i)=>'<i class="wdl-'+i+'" style="flex:'+n+'"></i>').join('');$('account-wdl-bar').hidden=!total;
     $('account-wdl-labels').innerHTML=['Wins','Draws','Losses'].map((x,i)=>'<span><b>'+sums[i]+'</b> '+x+'</span>').join('')+(total?'<span><b>'+Math.round(sums[0]/total*100)+'%</b> win rate</span>':'');
-    const earned=[...(total?[['♟','First rated game']]:[]),...(sums[0]?[['♜','First rated win']]:[]),...(total>=10?[['♞','10 rated games']]:[]),...(sums[0]>=25?[['♛','25 rated wins']]:[]),...(accountData.ratings.some(r=>r.rating>=1500)?[['♚','1500 Elo']]:[])];show('account-achievements',!!earned.length);$('account-achievements-list').innerHTML=earned.map(([icon,label])=>'<span><i>'+icon+'</i>'+label+'</span>').join('');const cat=$('rating-history-category').value,allHistory=safeRead(ratingHistoryKey,{}),list=(allHistory[accountData.playerId]||[]).filter(x=>Number.isFinite(x.ratings?.[cat])).slice(-30),el=$('rating-history-chart');
+    const earned=[...(total?[['<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-p"/></svg>','First rated game']]:[]),...(sums[0]?[['<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-r"/></svg>','First rated win']]:[]),...(total>=10?[['<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-n"/></svg>','10 rated games']]:[]),...(sums[0]>=25?[['<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-q"/></svg>','25 rated wins']]:[]),...(accountData.ratings.some(r=>r.rating>=1500)?[['<svg class="token" aria-hidden="true" viewBox="0 0 100 100"><use href="#pc-k"/></svg>','1500 Elo']]:[])];show('account-achievements',!!earned.length);$('account-achievements-list').innerHTML=earned.map(([icon,label])=>'<span><i>'+icon+'</i>'+label+'</span>').join('');const cat=$('rating-history-category').value,allHistory=safeRead(ratingHistoryKey,{}),list=(allHistory[accountData.playerId]||[]).filter(x=>Number.isFinite(x.ratings?.[cat])).slice(-30),el=$('rating-history-chart');
     if(list.length<2){el.innerHTML='<p class="empty-text">Rating changes will appear after your next ranked games.</p>';return;}
     const vals=list.map(x=>x.ratings[cat]),min=Math.min(...vals)-12,max=Math.max(...vals)+12,points=vals.map((v,i)=>[14+i*292/(vals.length-1),76-(v-min)*62/(max-min)]),latest=vals.at(-1),delta=latest-vals[0];
     el.innerHTML='<div class="rating-history-current"><strong>'+latest+'</strong><span class="'+(delta>=0?'rating-up':'rating-down')+'">'+ratingSummary(delta)+'</span></div><svg class="rating-chart" viewBox="0 0 320 90" role="img" aria-label="Rating history, from '+vals[0]+' to '+latest+'"><path d="M14 76H306" stroke="var(--line)" fill="none"/><polyline points="'+points.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+points.at(-1)[0]+'" cy="'+points.at(-1)[1]+'" r="4" fill="var(--accent)"/></svg>';

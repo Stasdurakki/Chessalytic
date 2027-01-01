@@ -1,9 +1,85 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Custom chess · Chessalytic</title>
-<style>
-*{box-sizing:border-box}body{background:#10141d;color:#f6f3ef;font:16px system-ui;margin: auto;max-width:1060px;padding:16px}a,h3{color:#ffc174;text-decoration:none}main{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}section{background:#1a202c;border:1px solid #313949;border-radius:18px;padding:18px;min-width:0}button,select,input{font:inherit;background:#111721;color:inherit;border:1px solid #424958;padding:10px;border-radius:10px;max-width:100%;cursor:pointer}select,input:not([type=checkbox]){width:100%;margin:6px 0 14px}label{display:block;margin:10px 0}button:hover{border-color:#ffc174}p,label{color:#bac4d4;line-height:1.45}h3{margin:0 0 16px}.primary{width:100%;background:#ffc174;color:#181413;font-weight:bold;margin:12px 0}canvas{display:block;width:100%;background:#101622;touch-action:none;border-radius:12px;margin-bottom:10px}#grid,#board{display:grid;grid-template-columns:repeat(7,1fr);overflow:hidden;border-radius:10px;margin:10px auto}#grid button,#board button{position:relative;border:0;border-radius:0;padding:0;width:100%;aspect-ratio:1;display:grid;place-items:center;min-width:0;font-size:18px;background:#303a4e}#grid button:nth-child(even){background:#252d3c}#game{max-width:620px;margin:auto}#board{grid-template-columns:repeat(8,1fr);container-type:inline-size}#board button{background:#efd7b1;color:#171923;font:10cqw/1 'DejaVu Sans',serif}#board .dark{background:#aa7654}#board .white{color:white;-webkit-text-stroke:1px #16161c}#board .active{box-shadow:inset 0 0 0 4px #ffd050}#board .target:after{content:'';position:absolute;inset:32%;border-radius:100%;background:#14584899}#board .hit:after{inset:3%;background:none;border:4px solid #bc3946}img{width:92%;position:absolute;filter:drop-shadow(0 1px 1px #171923)}@media(max-width:800px){main{grid-template-columns:1fr;max-width:430px;margin:auto}}[hidden]{display:none}
-</style>
-<a href="/#play">← Chessalytic</a><h1>Custom chess</h1>
-<main id="studio"><section><h3>Draw your piece</h3><input id="piece" maxlength=22 aria-label="Piece name" value="Comet"><canvas width=320 height=320 id="art"></canvas><button id="clear">Clear</button> <button id="undo">Undo stroke</button><p>Draw with your finger or mouse. Black gets a dark version of your design.</p></section>
-<section><h3>Movement</h3><select id="brush" aria-label="Rule brush"><option value=3>✦ Move & capture</option><option value=1>● Move only</option><option value=2>× Capture only</option><option value=0>Erase</option></select><div id="grid"></div><button id="reset">Clear rules</button><p>Tap squares around your piece. Up is forward for each side.</p><label><input type=checkbox id="jump" checked> Jump over pieces</label><label><input type=checkbox id="repeat"> Repeat a step along its line</label><small>Repeats stop at occupied landing squares.</small></section>
-<section><h3>Set up a game</h3>Replace both sides’<select id="replace"><option value=n>Knights</option><option value=b>Bishops</option><option value=r>Rooks</option><option value=q>Queens</option></select>Opponent<select id="level"><option value=1>Variant bot · Easy</option><option selected value=2>Variant bot · Medium</option><option value=3>Variant bot · Hard</option><option value=0>Two players · Pass & play</option></select><p>Unrated • Checkmate wins. Pawns automatically become queens. No castling or en passant.</p><button class=primary id="start">Play custom chess →</button><button id="save">Save on device</button><p role=status id="msg"></p></section></main>
-<section id="game" hidden><h3 id="status" role=status></h3><div id="board"></div><button id="back">Undo turn</button> <button id="again">Restart</button> <button id="edit">Edit piece</button><p id="log"></p></section><script src="/custom.js"></script>
+<!doctype html><html lang="en" data-theme="dark" data-board="lavender" data-accent="lavender">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Custom chess · Chessalytic</title><link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/v2.css?v=3.3"><link rel="stylesheet" href="/atelier.css"></head>
+<body class="atelier"><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="grad-w" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e8e3ef"/>
+    </linearGradient>
+    <linearGradient id="grad-b" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#484353"/><stop offset="1" stop-color="#15131e"/>
+    </linearGradient>
+
+    <symbol id="pc-p" viewBox="0 0 100 100">
+      <path d="M41 44 C41 58 37 70 30 80 H70 C63 70 59 58 59 44 Z"/>
+      <rect x="34" y="38" width="32" height="8" rx="4"/>
+      <circle cx="50" cy="26" r="12"/>
+      <rect x="22" y="80" width="56" height="9" rx="4.5"/>
+    </symbol>
+
+    <symbol id="pc-r" viewBox="0 0 100 100">
+      <path d="M35 36 H65 L63 62 L71 80 H29 L37 62 Z"/>
+      <path d="M28 16 H40 V24 H46 V16 H54 V24 H60 V16 H72 V30 L66 36 H34 L28 30 Z"/>
+      <rect x="22" y="80" width="56" height="9" rx="4.5"/>
+    </symbol>
+
+    <symbol id="pc-n" viewBox="0 0 100 100">
+      <path d="M30 82 C30 70 38 62 44 52 C37 54 31 58 25 55 C20 52 22 47 27 43 C32 38 35 33 38 26 L36 15 L45 21 C48 19 52 18 56 18 C71 21 79 40 77 60 C76 70 73 76 73 82 Z"/>
+      <path class="d" d="M58 24 C66 32 69 44 67 58"/>
+      <circle class="e" cx="43" cy="33" r="2.4"/>
+      <circle class="e" cx="26" cy="48" r="1.6"/>
+      <rect x="22" y="80" width="56" height="9" rx="4.5"/>
+    </symbol>
+
+    <symbol id="pc-b" viewBox="0 0 100 100">
+      <path d="M40 58 C40 70 36 76 30 80 H70 C64 76 60 70 60 58 Z"/>
+      <rect x="34" y="52" width="32" height="7" rx="3.5"/>
+      <path d="M50 20 C65 29 69 42 62 52 H38 C31 42 35 29 50 20 Z"/>
+      <circle cx="50" cy="15" r="5"/>
+      <path class="d" d="M50 27 V39 M44 33 H56"/>
+      <rect x="22" y="80" width="56" height="9" rx="4.5"/>
+    </symbol>
+
+    <symbol id="pc-q" viewBox="0 0 100 100">
+      <path d="M36 66 C36 74 32 78 28 80 H72 C68 78 64 74 64 66 Z"/>
+      <path d="M31 58 L25 28 L37 44 L38 24 L46 42 L50 20 L54 42 L62 24 L63 44 L75 28 L69 58 Z"/>
+      <circle cx="25" cy="24" r="4"/><circle cx="38" cy="19" r="4"/><circle cx="50" cy="15" r="4.5"/>
+      <circle cx="62" cy="19" r="4"/><circle cx="75" cy="24" r="4"/>
+      <rect x="30" y="58" width="40" height="9" rx="4.5"/>
+      <rect x="22" y="80" width="56" height="9" rx="4.5"/>
+    </symbol>
+
+    <symbol id="pc-k" viewBox="0 0 100 100">
+      <path d="M36 66 C36 74 32 78 28 80 H72 C68 78 64 74 64 66 Z"/>
+      <path d="M50 27 C68 24 82 34 78 48 C76 56 70 60 66 60 H34 C30 60 24 56 22 48 C18 34 32 24 50 27 Z"/>
+      <path class="d" d="M50 28 V58"/>
+      <path d="M47 6 H53 V11 H58 V17 H53 V25 H47 V17 H42 V11 H47 Z"/>
+      <rect x="30" y="58" width="40" height="9" rx="4.5"/>
+      <rect x="22" y="80" width="56" height="9" rx="4.5"/>
+    </symbol>
+  </defs>
+</svg><header class="site-header"><div class="header-inner"><a href="/#home" class="brand" aria-label="Chessalytic home"><span class="brand-mark"><svg viewBox="0 0 100 100" class="brand-rook"><use href="#pc-n"/></svg></span><span>chess<span class="brand-accent">alytic</span><small>CHESS ANALYSIS</small></span></a><a href="/#play" class="return">← Back to play</a></div></header>
+<main class="workshop">
+<div id="studio"><div class="intro"><div><h1>Custom chess</h1><p>Draw a piece, give it rules and try it on the board.</p></div><button id="save">Save design</button></div>
+<nav class="steps" aria-label="Piece designer"><button data-step="0">Draw</button><button data-step="1">Moves</button><button data-step="2">Play</button></nav>
+<div class="panes">
+<section class="card"><h2>Piece design</h2>
+<div class="paper"><canvas width="320" height="320" id="art" aria-label="Draw your chess piece"></canvas></div>
+<div class="tools"><button id="undo">Undo</button><button id="redo">Redo</button><button id="clear">Clear</button></div>
+<label for="piece">Piece name</label><input id="piece" maxlength="22" value="Comet"><button data-step="1" class="next primary">Set movement →</button></section>
+<section class="card"><h2>Movement</h2><div id="grid"></div>
+<div class="brushes" role="group" aria-label="Rule brush"><button data-mode="3">✦ Both</button><button data-mode="1">● Move</button><button data-mode="2">× Capture</button><button data-mode="0">Erase</button></div>
+<p class="note">Pick a rule, then tap squares. Up is forward for each side.</p><button id="reset">Clear rules</button>
+<button data-step="2" class="next primary">Set up game →</button></section>
+<section class="card setup"><h2>Game setup</h2>
+<div class="samples"><div><img id="sampleW" alt="White design"></div><div><img id="sampleB" alt="Black design"></div></div>
+<label for="replace">Replace on both sides</label><select id="replace"><option value="n">Knights</option><option value="b">Bishops</option><option value="r">Rooks</option><option value="q">Queens</option></select>
+<label for="level">Opponent</label><select id="level"><option value="1">Variant bot · Easy</option><option selected value="2">Variant bot · Medium</option><option value="3">Variant bot · Hard</option><option value="0">Two players · Pass &amp; play</option></select>
+<label class="switch"><input type="checkbox" id="jump" checked>Jump over pieces</label>
+<label class="switch"><input type="checkbox" id="repeat">Repeat steps in a line</label>
+<details><summary>Custom game rules</summary><p>Repeated steps stop at occupied landing squares. Checkmate wins. Pawns promote to queens. No castling or en passant. Games are local and unrated.</p></details>
+<button class="primary" id="start">Play custom chess →</button></section></div></div>
+<section id="game" hidden><div class="gamehead"><h2 id="status" role="status"></h2><button id="edit">Edit piece</button></div>
+<div id="board"></div><div class="tools"><button id="back">Undo turn</button><button id="again">Restart</button></div><p id="log"></p></section>
+<div role="status" id="msg" hidden></div></main><script src="/custom.js?v=4"></script></body></html>

@@ -1,6 +1,38 @@
 'use strict'
 const $=id=>document.getElementById(id), art=$('art'),ctx=art.getContext('2d')
 let rules={}, strokes=[], drawing=false, icons={},positions=[],moves=[],selected=-1,timer,level,jump,repeat,legal=[],over
+let brush=3,redo=[],msgTimer
+try{
+ const prefs=JSON.parse(localStorage.getItem('chessalytic.preferences.v2'))||{}
+ const root=document.documentElement
+ root.dataset.theme=JSON.parse(localStorage.getItem('chessalytic.theme'))||'dark'
+ if(root.dataset.theme==='system')root.dataset.theme=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'
+ root.dataset.accent=prefs.accent||'lavender'
+ root.dataset.board=prefs.board||'lavender'
+}catch{}
+function notice(message){
+ clearTimeout(msgTimer);$('msg').hidden=false;$('msg').textContent=message
+ msgTimer=setTimeout(()=>$('msg').hidden=true,3500)
+}
+function step(n){
+ $('studio').dataset.active=n
+ for(const b of document.querySelectorAll('.steps button'))b.setAttribute('aria-pressed',b.dataset.step==n)
+}
+for(const b of document.querySelectorAll('[data-step]'))b.onclick=()=>{step(b.dataset.step);scrollTo(0,0)}
+step(0)
+function paint(n){
+ brush=n
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode==n)
+}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>paint(+b.dataset.mode)
+paint(3)
+function preview(){
+ icons.X=art.toDataURL()
+ ctx.save();ctx.globalCompositeOperation='source-in';ctx.fillStyle='#211d2c';ctx.fillRect(0,0,320,320)
+ icons.x=art.toDataURL();ctx.restore()
+ $('sampleW').src=icons.X;$('sampleB').src=icons.x
+ draw();grid()
+}
 function draw(){
  ctx.clearRect(0,0,320,320)
  ctx.lineWidth=22;ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle='#fff5dc'
@@ -9,35 +41,36 @@ function draw(){
  }
 }
 function point(e){const r=art.getBoundingClientRect();return [(e.clientX-r.left)*320/r.width,(e.clientY-r.top)*320/r.height]}
-art.onpointerdown=e=>{if(drawing)return;drawing=true;art.setPointerCapture(e.pointerId);strokes.push([point(e)]);draw()}
+art.onpointerdown=e=>{if(drawing)return;redo=[];drawing=true;art.setPointerCapture(e.pointerId);strokes.push([point(e)]);draw()}
 art.onpointermove=e=>{if(drawing&&art.hasPointerCapture(e.pointerId)){strokes.at(-1).push(point(e));draw()}}
-art.onlostpointercapture=()=>drawing=false
-$('undo').onclick=()=>{strokes.pop();draw()}
-$('clear').onclick=()=>{strokes=[];draw()}
+art.onlostpointercapture=()=>{drawing=false;preview()}
+$('undo').onclick=()=>{if(strokes.length)redo.push(strokes.pop());draw();preview()}
+$('redo').onclick=()=>{if(redo.length)strokes.push(redo.pop());draw();preview()}
+$('clear').onclick=()=>{redo=strokes.slice().reverse();strokes=[];draw();preview()}
 function grid(){
  $('grid').replaceChildren()
  for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){
  const k=[x,y],v=rules[k]||0,b=document.createElement('button')
- b.textContent=['','●','×','✦'][v];b.style.color=['','#76d9c0','#ff8995','#ffc174'][v]
+ b.textContent=['','●','×','✦'][v];b.style.color=['','#76d9c0','#ff8995','#cfbaff'][v]
  b.ariaLabel=k+' '+['empty','move','capture','both'][v]
- if(!x&&!y){b.disabled=true;b.textContent='♟';b.style.background='#766396'}
- b.onclick=()=>{rules[k]=v===+$('brush').value?0:+$('brush').value;grid()}
+ if(!x&&!y){b.ariaLabel='Your piece';b.disabled=true;b.innerHTML='<img alt="" src="'+icons.X+'">';b.style.background='#715996'}
+ b.onclick=()=>{rules[k]=v===brush?0:brush;grid()}
  $('grid').append(b)
  }
 }
 $('reset').onclick=()=>{rules={};grid()}
 const fields=['piece','replace','level','jump','repeat'],key='chessalytic.studio1'
 $('save').onclick=()=>{
- try{localStorage.setItem(key,JSON.stringify({rules,strokes,options:fields.map((id,i)=>i<3?$(id).value:$(id).checked)}));$('msg').textContent='Design saved.'}catch{$('msg').textContent='Storage unavailable.'}
+ try{localStorage.setItem(key,JSON.stringify({rules,strokes,options:fields.map((id,i)=>i<3?$(id).value:$(id).checked)}));notice('Design saved.')}catch{notice('Storage unavailable.')}
 }
-const saved=JSON.parse(localStorage.getItem(key)||'null')
+let saved;try{saved=JSON.parse(localStorage.getItem(key))}catch{}
 if(saved){rules=saved.rules;strokes=saved.strokes;fields.forEach((id,i)=>$(id)[i<3?'value':'checked']=saved.options[i])}
 else{
  strokes=[[[55,245],[98,131],[152,153],[241,54],[224,178],[173,220],[55,245]],[[154,153],[146,182],[174,171]],[[63,163],[31,200]],[[140,255],[100,280]]]
  for(let i of [-1,1])for(let j of [-1,1]){rules[[i,2*j]]=rules[[2*i,j]]=3}
  rules[[0,-1]]=3
 }
-draw();grid()
+draw();preview()
 const side=p=>!p?0:p===p.toUpperCase()?1:-1
 const straight=[[1,0],[-1,0],[0,1],[0,-1]],diagonal=[[1,1],[1,-1],[-1,1],[-1,-1]],all=straight.concat(diagonal)
 const dirs={k:all,q:all,r:straight,b:diagonal,n:diagonal.flatMap(([x,y])=>[[2*x,y],[x,2*y]])}
@@ -127,9 +160,13 @@ function render(){
  positions.at(-1).forEach((p,i)=>{
  const el=document.createElement('button'),target=legal.find(([a,t])=>a===selected&&t===i)
  el.className=[(i+(i>>3))%2?'dark':'',side(p)===1?'white':'',selected===i?'active':'',target?p?'target hit':'target':''].join(' ')
- el.ariaLabel=square(i)+' '+p
+ el.ariaLabel=square(i)+' '+(p?(side(p)>0?'White ':'Black ')+({p:'pawn',r:'rook',k:'king',n:'knight',b:'bishop',q:'queen',x:$('piece').value||'custom piece'})[p.toLowerCase()]:'empty')
  if(p.toLowerCase()==='x'){const img=new Image();img.src=icons[p];img.alt=$('piece').value;el.append(img)}
- else if(p)el.textContent='♚♛♜♝♞♟'['kqrbnp'.indexOf(p.toLowerCase())]
+ else if(p)el.innerHTML='<svg class="pc '+(side(p)>0?'w':'b')+'" viewBox="0 0 100 100" aria-hidden="true"><use href="#pc-'+p.toLowerCase()+'"/></svg>'
+ if(moves.at(-1)?.includes(i))el.classList.add('last')
+ if(p.toLowerCase()==='k'&&check(positions.at(-1),side(p)))el.classList.add('threat')
+ if(i%8===0)el.dataset.rank=8-(i>>3)
+ if(i>=56)el.dataset.file=square(i)[0]
  el.onclick=()=>{
  if(over||level&&moves.length%2)return
  if(target)return play(target)
@@ -139,17 +176,17 @@ function render(){
  })
 }
 function start(){
- if(!ctx.getImageData(0,0,320,320).data.some(v=>v))return $('msg').textContent='Draw a piece first.'
+ if(!ctx.getImageData(0,0,320,320).data.some(v=>v))return notice('Draw a piece first.')
  dirs.x=Object.entries(rules).filter(([k,v])=>v).map(([k,v])=>[...k.split(',').map(Number),v])
- if(!dirs.x.length)return $('msg').textContent='Choose at least one destination.'
+ if(!dirs.x.length)return notice('Choose at least one destination.')
  jump=$('jump').checked;repeat=$('repeat').checked;level=+$('level').value
  val.x=Math.min(1250,100+dirs.x.reduce((n,[x,y,v])=>n+(v===3?35:v===2?25:12)*(repeat?2:1),0))
  const row='rnbqkbnr'.replaceAll($('replace').value,'x')
  const b=[...row+'pppppppp'+' '.repeat(32)+'PPPPPPPP'+row.toUpperCase()].map(p=>p.trim())
- if(check(b,1)||check(b,-1))return $('msg').textContent='A king starts in check. Change the replacement or movement rules.'
- icons.X=art.toDataURL();ctx.save();ctx.globalCompositeOperation='source-in';ctx.fillStyle='#171827';ctx.fillRect(0,0,320,320);icons.x=art.toDataURL();ctx.restore();draw()
+ if(check(b,1)||check(b,-1))return notice('A king starts in check. Change the replacement or movement rules.')
+ preview()
  moves=[];positions=[b];$('studio').hidden=true;$('game').hidden=false;turn();scrollTo(0,0)
 }
 $('start').onclick=$('again').onclick=start
-$('edit').onclick=()=>{clearTimeout(timer);$('studio').hidden=false;$('game').hidden=true;$('msg').textContent=''}
+$('edit').onclick=()=>{clearTimeout(timer);$('studio').hidden=false;$('game').hidden=true;$('msg').hidden=true}
 $('back').onclick=()=>{if(moves.length){const n=level&&moves.length%2===0?2:1;moves.length-=n;positions.length-=n;turn()}}
